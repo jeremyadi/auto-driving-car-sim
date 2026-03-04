@@ -26,10 +26,6 @@ class Simulation:
         self.collision_events: List[CollisionEvent] = []
 
     def add_car(self, car: Car) -> None:
-        if car.name in self._car_index:
-            raise ValueError(f"Duplicate car name: {car.name}")
-        if not self.field.in_bounds(car.x, car.y):
-            raise ValueError("Car position out of bounds")
         self._car_index[car.name] = len(self.cars)
         self.cars.append(car)
 

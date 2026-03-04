@@ -46,16 +46,28 @@ def run_cli() -> None:
                     print("Car name cannot be empty.\n")
                     continue
 
+                if any(c.name == name for c in sim.cars):
+                    print(f"Car name '{name}' already exists. Please choose a unique name.\n")
+                    continue
+
                 pos_raw = input(f"\nPlease enter initial position of car {name} in x y Direction format:\n").strip()
                 try:
                     x_str, y_str, d_str = pos_raw.split()
                     x, y = int(x_str), int(y_str)
-                    direction = _read_direction(d_str)
-                    if direction is None:
-                        print("Invalid direction. Only N, S, E, W allowed.\n")
-                        continue
                 except Exception:
                     print("Invalid input. Please enter in 'x y D' format (e.g. '1 2 N').\n")
+                    continue
+
+                direction = _read_direction(d_str)
+                if direction is None:
+                    print("Invalid direction. Only N, S, E, W allowed.\n")
+                    continue
+
+                if not field.in_bounds(x, y):
+                    print(
+                        f"Invalid position ({x},{y}). Must be within "
+                        f"x=[0..{field.width-1}], y=[0..{field.height-1}].\n"
+                    )
                     continue
 
                 commands = input(f"\nPlease enter the commands for car {name}:\n").strip().upper()
