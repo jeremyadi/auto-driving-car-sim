@@ -26,15 +26,20 @@ class Simulation:
         self.collision_events: List[CollisionEvent] = []
 
     def add_car(self, car: Car) -> None:
+        if car.name in self._car_index:
+            raise ValueError(f"Duplicate car name: {car.name}")
+        if not self.field.in_bounds(car.x, car.y):
+            raise ValueError("Car position out of bounds")
+        if any((c.x, c.y) == (car.x, car.y) for c in self.cars):
+            raise ValueError("Another car already occupies that position")
+
         self._car_index[car.name] = len(self.cars)
         self.cars.append(car)
 
     def _occupancy(self) -> Dict[Tuple[int, int], List[Car]]:
         occ: Dict[Tuple[int, int], List[Car]] = {}
         for c in self.cars:
-            if c.collided:
-                continue
-            occ.setdefault(c.pos(), []).append(c)
+            occ.setdefault(c.pos(), []).append(c)  # include collided cars
         return occ
 
     def run(self) -> None:
@@ -45,9 +50,10 @@ class Simulation:
             for car in self.cars:
                 if car.collided:
                     continue
-
+                
+                # no command this step
                 if step - 1 >= len(car.commands):
-                    continue  # no command this step
+                    continue
 
                 cmd = car.commands[step - 1]
 
@@ -68,20 +74,33 @@ class Simulation:
                     # ignore command
                     continue
 
-                # perform the move
-                car.x, car.y = nx, ny
+                # before move, build occupancy (includes collided cars)
+                occ_before = self._occupancy()
 
-                # collision check AFTER move
-                occ = self._occupancy()
-                cell = (nx, ny)
-                if cell in occ and len(occ[cell]) >= 2:
-                    # all cars in this cell collide (including the mover)
-                    collided_names = tuple(sorted(c.name for c in occ[cell]))
-                    for c in occ[cell]:
+                target = (nx, ny)
+
+                # If target is occupied by ANY car, moving into it causes collision
+                if target in occ_before and len(occ_before[target]) >= 1:
+                    # Move into target (optional: keep mover at target or revert; spec implies they collide at that location)
+                    car.x, car.y = nx, ny
+
+                    # Everyone in the target cell + mover collide
+                    involved = occ_before[target] + [car]
+
+                    # Deduplicate in case car was already counted (unlikely here)
+                    involved_unique = {c.name: c for c in involved}.values()
+
+                    collided_names = tuple(sorted(c.name for c in involved_unique))
+                    for c in involved_unique:
                         c.collided = True
+
                     self.collision_events.append(
-                        CollisionEvent(step=step, position=cell, cars=collided_names)
+                        CollisionEvent(step=step, position=target, cars=collided_names)
                     )
+                    continue
+
+                # Otherwise, cell is empty -> move succeeds
+                car.x, car.y = nx, ny
 
     def results_summary(self) -> List[str]:
         """
